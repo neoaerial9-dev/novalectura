@@ -43,7 +43,7 @@ jobs:
           API_URL: ${{ vars.API_URL }}
         run: |
           if [ -z "$API_URL" ]; then
-            echo "::error::Falta la variable API_URL (ej.: https://novalectura-api.onrender.com). Ver DESPLIEGUE.md, paso 4."
+            echo "::error::Falta la variable API_URL (ej.: https://novalectura-api.onrender.com)."
             exit 1
           fi
           API_URL="${API_URL%/}"
