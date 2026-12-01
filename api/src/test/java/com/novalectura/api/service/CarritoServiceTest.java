@@ -1,7 +1,6 @@
 package com.novalectura.api.service;
 
 import com.novalectura.api.dto.CarritoResponse;
-import com.novalectura.api.exception.RecursoNoEncontradoException;
 import com.novalectura.api.model.*;
 import com.novalectura.api.repository.CarritoRepository;
 import com.novalectura.api.repository.LibroRepository;
@@ -17,7 +16,6 @@ import java.math.BigDecimal;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
