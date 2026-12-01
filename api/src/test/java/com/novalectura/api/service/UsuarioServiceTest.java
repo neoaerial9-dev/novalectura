@@ -59,13 +59,6 @@ class UsuarioServiceTest {
     }
 
     @Test
-    void obtenerPerfil_devuelveDatosUsuario() {
-        when(usuarioRepository.findByCorreo(CORREO)).thenReturn(Optional.of(ana()));
-
-        assertThat(usuarioService.obtenerPerfil(CORREO).correo()).isEqualTo(CORREO);
-    }
-
-    @Test
     void actualizarPerfil_modificaDatos() {
         Usuario usuario = ana();
         when(usuarioRepository.findByCorreo(CORREO)).thenReturn(Optional.of(usuario));

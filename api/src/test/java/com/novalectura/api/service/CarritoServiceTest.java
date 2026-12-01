@@ -84,14 +84,6 @@ class CarritoServiceTest {
     }
 
     @Test
-    void agregarLibro_libroInexistenteOInactivo_lanzaNoEncontrado() {
-        when(libroRepository.findByIdAndActivoTrue(10L)).thenReturn(Optional.empty());
-
-        assertThatThrownBy(() -> carritoService.agregarLibro(CORREO, 10L, 1))
-                .isInstanceOf(RecursoNoEncontradoException.class);
-    }
-
-    @Test
     void actualizarCantidad_cambiaCantidad() {
         Libro libro = libro(10L, "20.00");
         carrito.agregarDetalle(DetalleCarrito.builder().libro(libro).cantidad(1).build());

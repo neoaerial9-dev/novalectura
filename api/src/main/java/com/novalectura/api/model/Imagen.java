@@ -22,7 +22,7 @@ public class Imagen {
     private String tipo;
 
     @Lob
-    @Column(nullable = false)
+    @Column(nullable = false, columnDefinition = "MEDIUMBLOB")
     private byte[] contenido;
 
     @Column(nullable = false)

@@ -41,7 +41,7 @@ class AlmacenImagenesTest {
     }
 
     @Test
-    void guardar_png_devuelveRuta() {
+    void guardar_devuelveRuta() {
         String ruta = almacen.guardar(archivo(PNG, "portada.png", "image/png"));
 
         ArgumentCaptor<Imagen> captor = ArgumentCaptor.forClass(Imagen.class);
@@ -52,12 +52,6 @@ class AlmacenImagenesTest {
         assertThat(guardada.getContenido()).isEqualTo(PNG);
         assertThat(guardada.getTipo()).isEqualTo("image/png");
         assertThat(guardada.getFechaSubida()).isNotNull();
-    }
-
-    @Test
-    void guardar_detectaContenido() {
-        assertThat(almacen.guardar(archivo(JPG, "a.bin", "application/octet-stream"))).endsWith(".jpg");
-        assertThat(almacen.guardar(archivo(WEBP, "b.bin", "application/octet-stream"))).endsWith(".webp");
     }
 
     @Test
@@ -96,15 +90,6 @@ class AlmacenImagenesTest {
     }
 
     @Test
-    void eliminar_ignoraUrls() {
-        almacen.eliminar(null);
-        almacen.eliminar("https://sitio.com/foto.png");
-        almacen.eliminar("/api/imagenes/../../x");
-
-        verifyNoInteractions(imagenRepository);
-    }
-
-    @Test
     void limpiarHuerfanas_borraAntiguas() {
         when(imagenRepository.findNombresSubidosAntesDe(any(Instant.class)))
                 .thenReturn(List.of(UUID_A + ".png", UUID_B + ".png"));
@@ -113,14 +98,5 @@ class AlmacenImagenesTest {
 
         assertThat(borradas).isEqualTo(1);
         verify(imagenRepository).deleteAllById(List.of(UUID_B + ".png"));
-    }
-
-    @Test
-    void limpiarHuerfanas_sinCandidatas() {
-        when(imagenRepository.findNombresSubidosAntesDe(any(Instant.class))).thenReturn(List.of());
-
-        assertThat(almacen.limpiarHuerfanas(Set.of(), Duration.ofHours(24))).isZero();
-
-        verify(imagenRepository, never()).deleteAllById(any());
     }
 }

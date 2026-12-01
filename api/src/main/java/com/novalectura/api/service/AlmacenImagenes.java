@@ -18,10 +18,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
-/**
- * Guarda las portadas en la base de datos (no en disco: el disco de Render se borra en cada reinicio).
- * El tipo se decide por el contenido real del archivo, no por el nombre ni por el Content-Type del cliente.
- */
 @Service
 @RequiredArgsConstructor
 public class AlmacenImagenes {
@@ -84,7 +80,6 @@ public class AlmacenImagenes {
         imagenRepository.deleteById(nombre);
     }
 
-    /** Borra las imágenes que ningún libro usa y que tienen más de {@code antiguedadMinima}. */
     @Transactional
     public int limpiarHuerfanas(Set<String> rutasEnUso, Duration antiguedadMinima) {
         Instant limite = Instant.now().minus(antiguedadMinima);
