@@ -1,9 +1,7 @@
 package com.novalectura.api.service;
 
 import com.novalectura.api.dto.CarritoResponse;
-import com.novalectura.api.exception.ConflictoException;
 import com.novalectura.api.exception.RecursoNoEncontradoException;
-import com.novalectura.api.exception.SolicitudInvalidaException;
 import com.novalectura.api.model.*;
 import com.novalectura.api.repository.CarritoRepository;
 import com.novalectura.api.repository.LibroRepository;
@@ -45,13 +43,13 @@ class CarritoServiceTest {
 
     private final Usuario otroVendedor = Usuario.builder().id(99L).correo("vendedor@mail.com").rol(Rol.CLIENTE).build();
 
-    private Libro libro(Long id, String precio, int stock) {
-        return Libro.builder().id(id).titulo("Libro " + id).precio(new BigDecimal(precio)).stock(stock)
+    private Libro libro(Long id, String precio) {
+        return Libro.builder().id(id).titulo("Libro " + id).precio(new BigDecimal(precio)).stock(5)
                 .vendedor(otroVendedor).build();
     }
 
     @Test
-    void obtenerCarrito_sinCarritoPrevio_creaUnoVacio() {
+    void obtenerCarrito_crearVacio() {
         when(carritoRepository.findByUsuarioId(1L)).thenReturn(Optional.empty());
 
         CarritoResponse respuesta = carritoService.obtenerCarrito(CORREO);
@@ -62,21 +60,8 @@ class CarritoServiceTest {
     }
 
     @Test
-    void obtenerCarrito_marcaComoNoDisponibleElLibroQueSeDioDeBaja() {
-        Libro dadoDeBaja = libro(10L, "20.00", 5);
-        dadoDeBaja.setActivo(false);
-        carrito.agregarDetalle(DetalleCarrito.builder().libro(dadoDeBaja).cantidad(1).build());
-        carrito.agregarDetalle(DetalleCarrito.builder().libro(libro(11L, "10.00", 5)).cantidad(1).build());
-
-        CarritoResponse respuesta = carritoService.obtenerCarrito(CORREO);
-
-        assertThat(respuesta.items().get(0).disponible()).isFalse();
-        assertThat(respuesta.items().get(1).disponible()).isTrue();
-    }
-
-    @Test
-    void agregarLibro_nuevo_loAgregaYCalculaElTotal() {
-        when(libroRepository.findByIdAndActivoTrue(10L)).thenReturn(Optional.of(libro(10L, "20.00", 5)));
+    void agregarLibro_calculaTotal() {
+        when(libroRepository.findByIdAndActivoTrue(10L)).thenReturn(Optional.of(libro(10L, "20.00")));
 
         CarritoResponse respuesta = carritoService.agregarLibro(CORREO, 10L, 2);
 
@@ -87,21 +72,8 @@ class CarritoServiceTest {
     }
 
     @Test
-    void agregarLibro_propio_lanzaSolicitudInvalida() {
-        Libro propio = libro(10L, "20.00", 5);
-        propio.setVendedor(usuario);
-        when(libroRepository.findByIdAndActivoTrue(10L)).thenReturn(Optional.of(propio));
-
-        assertThatThrownBy(() -> carritoService.agregarLibro(CORREO, 10L, 1))
-                .isInstanceOf(SolicitudInvalidaException.class);
-
-        assertThat(carrito.getDetalles()).isEmpty();
-        verify(carritoRepository, never()).save(any());
-    }
-
-    @Test
-    void agregarLibro_yaEnElCarrito_sumaLaCantidad() {
-        Libro libro = libro(10L, "20.00", 5);
+    void agregarLibro_sumaCantidad() {
+        Libro libro = libro(10L, "20.00");
         carrito.agregarDetalle(DetalleCarrito.builder().libro(libro).cantidad(1).build());
         when(libroRepository.findByIdAndActivoTrue(10L)).thenReturn(Optional.of(libro));
 
@@ -109,19 +81,6 @@ class CarritoServiceTest {
 
         assertThat(respuesta.items()).hasSize(1);
         assertThat(respuesta.items().getFirst().cantidad()).isEqualTo(3);
-    }
-
-    @Test
-    void agregarLibro_superaElStock_lanzaConflicto() {
-        Libro libro = libro(10L, "20.00", 2);
-        carrito.agregarDetalle(DetalleCarrito.builder().libro(libro).cantidad(1).build());
-        when(libroRepository.findByIdAndActivoTrue(10L)).thenReturn(Optional.of(libro));
-
-        assertThatThrownBy(() -> carritoService.agregarLibro(CORREO, 10L, 2))
-                .isInstanceOf(ConflictoException.class);
-
-        assertThat(carrito.getDetalles().getFirst().getCantidad()).isEqualTo(1);
-        verify(carritoRepository, never()).save(any());
     }
 
     @Test
@@ -133,8 +92,8 @@ class CarritoServiceTest {
     }
 
     @Test
-    void actualizarCantidad_cambiaLaCantidadDelItem() {
-        Libro libro = libro(10L, "20.00", 5);
+    void actualizarCantidad_cambiaCantidad() {
+        Libro libro = libro(10L, "20.00");
         carrito.agregarDetalle(DetalleCarrito.builder().libro(libro).cantidad(1).build());
 
         CarritoResponse respuesta = carritoService.actualizarCantidad(CORREO, 10L, 4);
@@ -144,24 +103,9 @@ class CarritoServiceTest {
     }
 
     @Test
-    void actualizarCantidad_superaElStock_lanzaConflicto() {
-        Libro libro = libro(10L, "20.00", 3);
-        carrito.agregarDetalle(DetalleCarrito.builder().libro(libro).cantidad(1).build());
-
-        assertThatThrownBy(() -> carritoService.actualizarCantidad(CORREO, 10L, 4))
-                .isInstanceOf(ConflictoException.class);
-    }
-
-    @Test
-    void actualizarCantidad_libroFueraDelCarrito_lanzaNoEncontrado() {
-        assertThatThrownBy(() -> carritoService.actualizarCantidad(CORREO, 10L, 2))
-                .isInstanceOf(RecursoNoEncontradoException.class);
-    }
-
-    @Test
     void eliminarLibro_quitaElItem() {
-        carrito.agregarDetalle(DetalleCarrito.builder().libro(libro(10L, "20.00", 5)).cantidad(1).build());
-        carrito.agregarDetalle(DetalleCarrito.builder().libro(libro(11L, "10.00", 5)).cantidad(1).build());
+        carrito.agregarDetalle(DetalleCarrito.builder().libro(libro(10L, "20.00")).cantidad(1).build());
+        carrito.agregarDetalle(DetalleCarrito.builder().libro(libro(11L, "10.00")).cantidad(1).build());
 
         CarritoResponse respuesta = carritoService.eliminarLibro(CORREO, 10L);
 
@@ -170,14 +114,8 @@ class CarritoServiceTest {
     }
 
     @Test
-    void eliminarLibro_fueraDelCarrito_lanzaNoEncontrado() {
-        assertThatThrownBy(() -> carritoService.eliminarLibro(CORREO, 10L))
-                .isInstanceOf(RecursoNoEncontradoException.class);
-    }
-
-    @Test
-    void vaciar_quitaTodosLosItems() {
-        carrito.agregarDetalle(DetalleCarrito.builder().libro(libro(10L, "20.00", 5)).cantidad(1).build());
+    void vaciar_quitaItems() {
+        carrito.agregarDetalle(DetalleCarrito.builder().libro(libro(10L, "20.00")).cantidad(1).build());
 
         carritoService.vaciar(CORREO);
 

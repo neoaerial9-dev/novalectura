@@ -21,7 +21,7 @@ class LimpiezaImagenesTest {
     @Mock LibroRepository libroRepository;
 
     @Test
-    void limpiar_consideraEnUsoLasImagenesDeTodosLosLibros_yRespetaLaRetencionConfigurada() {
+    void limpiar_imagenesHuerfanas() {
         when(libroRepository.findRutasDeImagenesPropias())
                 .thenReturn(List.of("/api/imagenes/a.png", "/api/imagenes/b.jpg", "/api/imagenes/a.png"));
         when(almacen.limpiarHuerfanas(Set.of("/api/imagenes/a.png", "/api/imagenes/b.jpg"), Duration.ofHours(12)))
@@ -33,7 +33,7 @@ class LimpiezaImagenesTest {
     }
 
     @Test
-    void limpiar_siNoSePuedenLeerLosLibros_noBorraNada() {
+    void limpiar_frenoBorrado() {
         when(libroRepository.findRutasDeImagenesPropias()).thenThrow(new IllegalStateException("base caída"));
 
         assertThatThrownBy(() -> new LimpiezaImagenes(almacen, libroRepository, 24).limpiar())

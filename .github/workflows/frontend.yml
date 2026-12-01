@@ -1,0 +1,71 @@
+name: Desplegar frontend en GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - '.github/workflows/frontend.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Ejecutar pruebas
+        run: npx ng test --watch=false
+
+      - name: Apuntar el frontend a la API
+        env:
+          API_URL: ${{ vars.API_URL }}
+        run: |
+          if [ -z "$API_URL" ]; then
+            echo "::error::Falta la variable API_URL (ej.: https://novalectura-api.onrender.com). Ver DESPLIEGUE.md, paso 4."
+            exit 1
+          fi
+          API_URL="${API_URL%/}"
+          printf "export const environment = {\n  production: true,\n  origenApi: '%s',\n  apiUrl: '%s/api',\n};\n" "$API_URL" "$API_URL" > src/environments/environment.production.ts
+          cat src/environments/environment.production.ts
+
+      - name: Compilar para producción
+        run: npx ng build --configuration production --base-href "/${{ github.event.repository.name }}/"
+
+      - name: Copiar index.html como 404.html
+        run: cp dist/app/browser/index.html dist/app/browser/404.html
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: app/dist/app/browser
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

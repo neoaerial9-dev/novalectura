@@ -36,7 +36,7 @@ class AuthControllerTest {
     }
 
     @Test
-    void registro_valido_responde201() throws Exception {
+    void registro_valido_devuelve201() throws Exception {
         when(authService.registrar(any(RegistroRequest.class))).thenReturn(
                 new UsuarioResponse(1L, "Ana", "Paz", "ana@mail.com", Rol.CLIENTE, null, null, true, null));
 
@@ -50,7 +50,7 @@ class AuthControllerTest {
     }
 
     @Test
-    void registro_datosInvalidos_responde400ConElDetalleDeCadaCampo() throws Exception {
+    void registro_datosInvalidos_excepcion400() throws Exception {
         mockMvc.perform(post("/api/auth/registro").contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"nombres":"","apellidos":"Paz","correo":"no-es-correo","contrasena":"123"}
@@ -62,7 +62,7 @@ class AuthControllerTest {
     }
 
     @Test
-    void registro_correoDuplicado_responde409() throws Exception {
+    void registro_correoDuplicado_excepcion409() throws Exception {
         when(authService.registrar(any(RegistroRequest.class)))
                 .thenThrow(new ConflictoException("El correo ya está registrado"));
 
@@ -75,7 +75,7 @@ class AuthControllerTest {
     }
 
     @Test
-    void login_credencialesIncorrectas_responde401() throws Exception {
+    void login_credencialesIncorrectas_excepcion401() throws Exception {
         when(authService.login(any())).thenThrow(new BadCredentialsException("mal"));
 
         mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
@@ -86,7 +86,7 @@ class AuthControllerTest {
     }
 
     @Test
-    void logout_responde204() throws Exception {
+    void logout_excepcion204() throws Exception {
         mockMvc.perform(post("/api/auth/logout")).andExpect(status().isNoContent());
     }
 }

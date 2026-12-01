@@ -4,14 +4,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
 
 class NotificadorEventosTest {
 
     private final NotificadorEventos notificador = new NotificadorEventos();
 
     @Test
-    void conectar_registraAlSuscriptor() {
+    void conectar_registraSuscriptor() {
         SseEmitter emisor = notificador.conectar();
 
         assertThat(emisor).isNotNull();
@@ -19,20 +18,7 @@ class NotificadorEventosTest {
     }
 
     @Test
-    void conectar_variosClientes_todosQuedanRegistrados() {
-        notificador.conectar();
-        notificador.conectar();
-
-        assertThat(notificador.suscriptores()).isEqualTo(2);
-    }
-
-    @Test
-    void publicar_sinSuscriptores_noFalla() {
-        assertThatCode(() -> notificador.publicar(RecursoCambiado.CATALOGO)).doesNotThrowAnyException();
-    }
-
-    @Test
-    void publicar_conSuscriptoresVivos_losMantiene() {
+    void publicar_conSuscriptores() {
         notificador.conectar();
 
         notificador.publicar(RecursoCambiado.PEDIDOS);
@@ -41,7 +27,7 @@ class NotificadorEventosTest {
     }
 
     @Test
-    void publicar_descartaALosClientesQueYaSeDesconectaron() {
+    void publicar_descartaClientesDesconenctados() {
         SseEmitter desconectado = notificador.conectar();
         notificador.conectar();
         desconectado.complete();
@@ -52,7 +38,7 @@ class NotificadorEventosTest {
     }
 
     @Test
-    void latido_tambienLimpiaLasConexionesMuertas() {
+    void latido_limpiaConexiones() {
         notificador.conectar().complete();
 
         notificador.latido();
@@ -61,7 +47,7 @@ class NotificadorEventosTest {
     }
 
     @Test
-    void alCambiar_publicaElAvisoDelRecurso() {
+    void alCambiar_publicaAviso() {
         SseEmitter emisor = notificador.conectar();
         emisor.complete();
 

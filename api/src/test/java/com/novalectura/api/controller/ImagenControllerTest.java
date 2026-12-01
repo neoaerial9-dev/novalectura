@@ -40,7 +40,7 @@ class ImagenControllerTest {
     }
 
     @Test
-    void subir_devuelve201ConLaRutaDeLaImagen() throws Exception {
+    void subir_devuelve201() throws Exception {
         when(almacen.guardar(any())).thenReturn("/api/imagenes/abc.png");
 
         mockMvc.perform(multipart("/api/imagenes").file(archivo()))
@@ -49,7 +49,7 @@ class ImagenControllerTest {
     }
 
     @Test
-    void subir_archivoInvalido_devuelve400ConElMotivo() throws Exception {
+    void subir_archivoInvalido_excepcion400() throws Exception {
         when(almacen.guardar(any())).thenThrow(new SolicitudInvalidaException("Solo se permiten imágenes JPG, PNG o WEBP"));
 
         mockMvc.perform(multipart("/api/imagenes").file(archivo()))
@@ -58,7 +58,7 @@ class ImagenControllerTest {
     }
 
     @Test
-    void obtener_devuelveLosBytesConSuTipoYCacheLargo() throws Exception {
+    void obtener_devuelveBytes() throws Exception {
         when(almacen.cargar("abc.png")).thenReturn(new AlmacenImagenes.ImagenLeida(new byte[]{1, 2, 3}, "image/png"));
 
         mockMvc.perform(get("/api/imagenes/abc.png"))
@@ -70,7 +70,7 @@ class ImagenControllerTest {
     }
 
     @Test
-    void obtener_imagenInexistente_devuelve404() throws Exception {
+    void obtener_imagenInexistente_excepcion404() throws Exception {
         when(almacen.cargar("nada.png")).thenThrow(new RecursoNoEncontradoException("Imagen no encontrada"));
 
         mockMvc.perform(get("/api/imagenes/nada.png")).andExpect(status().isNotFound());

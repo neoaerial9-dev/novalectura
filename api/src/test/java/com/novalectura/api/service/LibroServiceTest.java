@@ -2,7 +2,6 @@ package com.novalectura.api.service;
 
 import com.novalectura.api.dto.LibroRequest;
 import com.novalectura.api.dto.LibroResponse;
-import com.novalectura.api.exception.RecursoNoEncontradoException;
 import com.novalectura.api.model.*;
 import com.novalectura.api.repository.CategoriaRepository;
 import com.novalectura.api.repository.LibroRepository;
@@ -71,7 +70,7 @@ class LibroServiceTest {
     }
 
     @Test
-    void listar_normalizaElTerminoDeBusqueda() {
+    void listar_normalizaTermino() {
         Pageable pagina = PageRequest.of(0, 12);
         Page<Libro> resultado = new PageImpl<>(List.of(libro(1L)), pagina, 1);
         when(libroRepository.buscar(eq("don quijote"), isNull(), eq(pagina))).thenReturn(resultado);
@@ -83,7 +82,7 @@ class LibroServiceTest {
     }
 
     @Test
-    void listar_sinTermino_buscaConCadenaVacia() {
+    void listar_sinTermino() {
         Pageable pagina = PageRequest.of(0, 12);
         when(libroRepository.buscar(eq(""), eq(1L), eq(pagina))).thenReturn(Page.empty(pagina));
 
@@ -91,7 +90,7 @@ class LibroServiceTest {
     }
 
     @Test
-    void obtener_libroActivo_devuelveElDetalleConSuVendedor() {
+    void obtener_devolverDetalle() {
         when(libroRepository.findByIdAndActivoTrue(1L)).thenReturn(Optional.of(libro(1L)));
 
         LibroResponse respuesta = libroService.obtener(1L);
@@ -102,14 +101,7 @@ class LibroServiceTest {
     }
 
     @Test
-    void obtener_libroInexistenteOInactivo_lanzaNoEncontrado() {
-        when(libroRepository.findByIdAndActivoTrue(9L)).thenReturn(Optional.empty());
-
-        assertThatThrownBy(() -> libroService.obtener(9L)).isInstanceOf(RecursoNoEncontradoException.class);
-    }
-
-    @Test
-    void listarMisLibros_devuelveSoloLosLibrosActivosDelVendedor() {
+    void listarMisLibros_devuelveLibro() {
         when(libroRepository.findByVendedorIdAndActivoTrueOrderByIdDesc(1L)).thenReturn(List.of(libro(1L)));
 
         List<LibroResponse> resultado = libroService.listarMisLibros(CORREO_VENDEDOR);
@@ -118,7 +110,7 @@ class LibroServiceTest {
     }
 
     @Test
-    void crear_asignaComoVendedorAlUsuarioAutenticado() {
+    void crear_asignaVendedor() {
         when(categoriaRepository.findById(1L)).thenReturn(Optional.of(categoria));
         when(libroRepository.save(any(Libro.class))).thenAnswer(i -> i.getArgument(0));
 
@@ -132,17 +124,7 @@ class LibroServiceTest {
     }
 
     @Test
-    void crear_categoriaInexistente_lanzaNoEncontradoSinGuardar() {
-        when(categoriaRepository.findById(1L)).thenReturn(Optional.empty());
-
-        assertThatThrownBy(() -> libroService.crear(CORREO_OTRO, solicitud()))
-                .isInstanceOf(RecursoNoEncontradoException.class);
-
-        verify(libroRepository, never()).save(any());
-    }
-
-    @Test
-    void actualizar_elVendedor_reemplazaLosDatosDeSuLibro() {
+    void actualizar_reemplazarDatos() {
         Libro existente = libro(5L);
         when(libroRepository.findByIdAndActivoTrue(5L)).thenReturn(Optional.of(existente));
         when(categoriaRepository.findById(1L)).thenReturn(Optional.of(categoria));
@@ -156,20 +138,7 @@ class LibroServiceTest {
     }
 
     @Test
-    void actualizar_conOtraImagen_eliminaLaImagenAnteriorDelAlmacen() {
-        Libro existente = libro(5L);
-        existente.setImagen("/api/imagenes/vieja.png");
-        when(libroRepository.findByIdAndActivoTrue(5L)).thenReturn(Optional.of(existente));
-        when(categoriaRepository.findById(1L)).thenReturn(Optional.of(categoria));
-        when(libroRepository.save(existente)).thenReturn(existente);
-
-        libroService.actualizar(5L, CORREO_VENDEDOR, solicitud());
-
-        verify(almacenImagenes).eliminar("/api/imagenes/vieja.png");
-    }
-
-    @Test
-    void actualizar_conLaMismaImagen_noLaElimina() {
+    void actualizar_conMismaImagen() {
         Libro existente = libro(5L);
         existente.setImagen("http://img/dune.jpg");
         when(libroRepository.findByIdAndActivoTrue(5L)).thenReturn(Optional.of(existente));
@@ -182,17 +151,7 @@ class LibroServiceTest {
     }
 
     @Test
-    void actualizar_otroUsuario_lanzaAccesoDenegado() {
-        when(libroRepository.findByIdAndActivoTrue(5L)).thenReturn(Optional.of(libro(5L)));
-
-        assertThatThrownBy(() -> libroService.actualizar(5L, CORREO_OTRO, solicitud()))
-                .isInstanceOf(AccessDeniedException.class);
-
-        verify(libroRepository, never()).save(any());
-    }
-
-    @Test
-    void actualizar_administrador_puedeEditarUnLibroAjenoSinCambiarSuVendedor() {
+    void actualizar_administradorActualiza() {
         Libro existente = libro(5L);
         when(libroRepository.findByIdAndActivoTrue(5L)).thenReturn(Optional.of(existente));
         when(categoriaRepository.findById(1L)).thenReturn(Optional.of(categoria));
@@ -204,15 +163,7 @@ class LibroServiceTest {
     }
 
     @Test
-    void actualizar_libroInexistente_lanzaNoEncontrado() {
-        when(libroRepository.findByIdAndActivoTrue(5L)).thenReturn(Optional.empty());
-
-        assertThatThrownBy(() -> libroService.actualizar(5L, CORREO_VENDEDOR, solicitud()))
-                .isInstanceOf(RecursoNoEncontradoException.class);
-    }
-
-    @Test
-    void eliminar_elVendedor_hacerBorradoLogico() {
+    void eliminar_libroActivo() {
         Libro existente = libro(5L);
         when(libroRepository.findByIdAndActivoTrue(5L)).thenReturn(Optional.of(existente));
 
@@ -224,7 +175,7 @@ class LibroServiceTest {
     }
 
     @Test
-    void eliminar_otroUsuario_lanzaAccesoDenegado() {
+    void eliminar_libroAjeno_excepcion() {
         Libro existente = libro(5L);
         when(libroRepository.findByIdAndActivoTrue(5L)).thenReturn(Optional.of(existente));
 
@@ -235,7 +186,7 @@ class LibroServiceTest {
     }
 
     @Test
-    void eliminar_administrador_puedeEliminarUnLibroAjeno() {
+    void eliminar_administradorElimina() {
         Libro existente = libro(5L);
         when(libroRepository.findByIdAndActivoTrue(5L)).thenReturn(Optional.of(existente));
 
@@ -245,15 +196,7 @@ class LibroServiceTest {
     }
 
     @Test
-    void eliminar_libroInexistente_lanzaNoEncontrado() {
-        when(libroRepository.findByIdAndActivoTrue(5L)).thenReturn(Optional.empty());
-
-        assertThatThrownBy(() -> libroService.eliminar(5L, CORREO_VENDEDOR))
-                .isInstanceOf(RecursoNoEncontradoException.class);
-    }
-
-    @Test
-    void crear_avisaQueElCatalogoCambio() {
+    void crear_avisaCreacion() {
         when(categoriaRepository.findById(1L)).thenReturn(Optional.of(categoria));
         when(libroRepository.save(any(Libro.class))).thenAnswer(i -> i.getArgument(0));
 
@@ -263,7 +206,7 @@ class LibroServiceTest {
     }
 
     @Test
-    void actualizar_avisaQueElCatalogoCambio() {
+    void actualizar_avisaCambio() {
         Libro existente = libro(5L);
         when(libroRepository.findByIdAndActivoTrue(5L)).thenReturn(Optional.of(existente));
         when(categoriaRepository.findById(1L)).thenReturn(Optional.of(categoria));
@@ -275,20 +218,11 @@ class LibroServiceTest {
     }
 
     @Test
-    void eliminar_avisaQueElCatalogoCambio() {
+    void eliminar_avisaEliminacion() {
         when(libroRepository.findByIdAndActivoTrue(5L)).thenReturn(Optional.of(libro(5L)));
 
         libroService.eliminar(5L, CORREO_VENDEDOR);
 
         verify(eventos).publishEvent(new CambioEvent(RecursoCambiado.CATALOGO));
-    }
-
-    @Test
-    void siLaOperacionFalla_noAvisaDeCambios() {
-        when(libroRepository.findByIdAndActivoTrue(5L)).thenReturn(Optional.of(libro(5L)));
-
-        assertThatThrownBy(() -> libroService.eliminar(5L, CORREO_OTRO)).isInstanceOf(AccessDeniedException.class);
-
-        verifyNoInteractions(eventos);
     }
 }

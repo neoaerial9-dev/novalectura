@@ -2,24 +2,28 @@ package com.novalectura.api.service;
 
 import com.novalectura.api.exception.RecursoNoEncontradoException;
 import com.novalectura.api.exception.SolicitudInvalidaException;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
+import com.novalectura.api.model.Imagen;
+import com.novalectura.api.repository.ImagenRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.file.Files;
-import java.nio.file.DirectoryStream;
-import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
-@Slf4j
+/**
+ * Guarda las portadas en la base de datos (no en disco: el disco de Render se borra en cada reinicio).
+ * El tipo se decide por el contenido real del archivo, no por el nombre ni por el Content-Type del cliente.
+ */
 @Service
+@RequiredArgsConstructor
 public class AlmacenImagenes {
 
     public static final long MAX_BYTES = 2L * 1024 * 1024;
@@ -31,11 +35,7 @@ public class AlmacenImagenes {
     public record ImagenLeida(byte[] contenido, String tipo) {
     }
 
-    private final Path directorio;
-
-    public AlmacenImagenes(@Value("${app.uploads.dir}") String directorio) {
-        this.directorio = Path.of(directorio).toAbsolutePath().normalize();
-    }
+    private final ImagenRepository imagenRepository;
 
     public String guardar(MultipartFile archivo) {
         if (archivo == null || archivo.isEmpty()) {
@@ -55,12 +55,12 @@ public class AlmacenImagenes {
             throw new SolicitudInvalidaException("Solo se permiten imágenes JPG, PNG o WEBP");
         }
         String nombre = UUID.randomUUID() + "." + extension;
-        try {
-            Files.createDirectories(directorio);
-            Files.write(directorio.resolve(nombre), contenido);
-        } catch (IOException e) {
-            throw new UncheckedIOException("No se pudo guardar la imagen", e);
-        }
+        imagenRepository.save(Imagen.builder()
+                .nombre(nombre)
+                .tipo(tipoDe(extension))
+                .contenido(contenido)
+                .fechaSubida(Instant.now())
+                .build());
         return PREFIJO + nombre;
     }
 
@@ -68,15 +68,9 @@ public class AlmacenImagenes {
         if (nombre == null || !NOMBRE_VALIDO.matcher(nombre).matches()) {
             throw new RecursoNoEncontradoException("Imagen no encontrada");
         }
-        Path ruta = directorio.resolve(nombre);
-        if (!Files.isRegularFile(ruta)) {
-            throw new RecursoNoEncontradoException("Imagen no encontrada");
-        }
-        try {
-            return new ImagenLeida(Files.readAllBytes(ruta), tipoDe(nombre));
-        } catch (IOException e) {
-            throw new UncheckedIOException("No se pudo leer la imagen", e);
-        }
+        Imagen imagen = imagenRepository.findById(nombre)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Imagen no encontrada"));
+        return new ImagenLeida(imagen.getContenido(), imagen.getTipo());
     }
 
     public void eliminar(String ruta) {
@@ -87,40 +81,21 @@ public class AlmacenImagenes {
         if (!NOMBRE_VALIDO.matcher(nombre).matches()) {
             return;
         }
-        try {
-            Files.deleteIfExists(directorio.resolve(nombre));
-        } catch (IOException e) {
-            log.warn("No se pudo borrar la imagen {}", nombre, e);
-        }
+        imagenRepository.deleteById(nombre);
     }
 
+    /** Borra las imágenes que ningún libro usa y que tienen más de {@code antiguedadMinima}. */
+    @Transactional
     public int limpiarHuerfanas(Set<String> rutasEnUso, Duration antiguedadMinima) {
-        if (!Files.isDirectory(directorio)) {
+        Instant limite = Instant.now().minus(antiguedadMinima);
+        List<String> huerfanas = imagenRepository.findNombresSubidosAntesDe(limite).stream()
+                .filter(nombre -> !rutasEnUso.contains(PREFIJO + nombre))
+                .toList();
+        if (huerfanas.isEmpty()) {
             return 0;
         }
-        Instant limite = Instant.now().minus(antiguedadMinima);
-        int borradas = 0;
-        try (DirectoryStream<Path> archivos = Files.newDirectoryStream(directorio)) {
-            for (Path archivo : archivos) {
-                String nombre = archivo.getFileName().toString();
-                if (!NOMBRE_VALIDO.matcher(nombre).matches() || rutasEnUso.contains(PREFIJO + nombre)) {
-                    continue;
-                }
-                try {
-                    if (Files.getLastModifiedTime(archivo).toInstant().isAfter(limite)) {
-                        continue;
-                    }
-                    if (Files.deleteIfExists(archivo)) {
-                        borradas++;
-                    }
-                } catch (IOException e) {
-                    log.warn("No se pudo borrar la imagen huérfana {}", nombre, e);
-                }
-            }
-        } catch (IOException e) {
-            log.warn("No se pudo recorrer la carpeta de imágenes", e);
-        }
-        return borradas;
+        imagenRepository.deleteAllById(huerfanas);
+        return huerfanas.size();
     }
 
     private static String detectarExtension(byte[] b) {
@@ -138,13 +113,11 @@ public class AlmacenImagenes {
         return null;
     }
 
-    private static String tipoDe(String nombre) {
-        if (nombre.endsWith(".png")) {
-            return "image/png";
-        }
-        if (nombre.endsWith(".webp")) {
-            return "image/webp";
-        }
-        return "image/jpeg";
+    private static String tipoDe(String extension) {
+        return switch (extension) {
+            case "png" -> "image/png";
+            case "webp" -> "image/webp";
+            default -> "image/jpeg";
+        };
     }
 }

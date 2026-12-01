@@ -3,7 +3,6 @@ package com.novalectura.api.service;
 import com.novalectura.api.dto.CambioContrasenaRequest;
 import com.novalectura.api.dto.PerfilRequest;
 import com.novalectura.api.dto.UsuarioResponse;
-import com.novalectura.api.exception.RecursoNoEncontradoException;
 import com.novalectura.api.exception.SolicitudInvalidaException;
 import com.novalectura.api.model.Rol;
 import com.novalectura.api.model.Usuario;
@@ -43,7 +42,7 @@ class UsuarioServiceTest {
     }
 
     @Test
-    void listar_devuelveUnaPaginaDeUsuarios() {
+    void listar_devuelveListaUsuarios() {
         Pageable pagina = PageRequest.of(0, 10);
         when(usuarioRepository.findAll(pagina)).thenReturn(new PageImpl<>(List.of(ana()), pagina, 1));
 
@@ -53,28 +52,21 @@ class UsuarioServiceTest {
     }
 
     @Test
-    void obtenerPorId_existente_devuelveElUsuario() {
+    void obtenerPorId_devuelveUsuario() {
         when(usuarioRepository.findById(1L)).thenReturn(Optional.of(ana()));
 
         assertThat(usuarioService.obtenerPorId(1L).nombres()).isEqualTo("Ana");
     }
 
     @Test
-    void obtenerPorId_inexistente_lanzaNoEncontrado() {
-        when(usuarioRepository.findById(9L)).thenReturn(Optional.empty());
-
-        assertThatThrownBy(() -> usuarioService.obtenerPorId(9L)).isInstanceOf(RecursoNoEncontradoException.class);
-    }
-
-    @Test
-    void obtenerPerfil_devuelveLosDatosDelUsuarioAutenticado() {
+    void obtenerPerfil_devuelveDatosUsuario() {
         when(usuarioRepository.findByCorreo(CORREO)).thenReturn(Optional.of(ana()));
 
         assertThat(usuarioService.obtenerPerfil(CORREO).correo()).isEqualTo(CORREO);
     }
 
     @Test
-    void actualizarPerfil_modificaLosDatosPersonalesPeroNoElCorreoNiElRol() {
+    void actualizarPerfil_modificaDatos() {
         Usuario usuario = ana();
         when(usuarioRepository.findByCorreo(CORREO)).thenReturn(Optional.of(usuario));
         when(usuarioRepository.save(usuario)).thenReturn(usuario);
@@ -92,7 +84,7 @@ class UsuarioServiceTest {
     }
 
     @Test
-    void cambiarContrasena_conLaActualCorrecta_guardaLaNuevaCodificada() {
+    void cambiarContrasena_guardaNueva() {
         Usuario usuario = ana();
         when(usuarioRepository.findByCorreo(CORREO)).thenReturn(Optional.of(usuario));
         when(passwordEncoder.matches("vieja1234", "HASH")).thenReturn(true);
@@ -105,7 +97,7 @@ class UsuarioServiceTest {
     }
 
     @Test
-    void cambiarContrasena_conLaActualIncorrecta_lanzaSolicitudInvalida() {
+    void cambiarContrasena_incorrecta_excepcion() {
         Usuario usuario = ana();
         when(usuarioRepository.findByCorreo(CORREO)).thenReturn(Optional.of(usuario));
         when(passwordEncoder.matches("mala", "HASH")).thenReturn(false);

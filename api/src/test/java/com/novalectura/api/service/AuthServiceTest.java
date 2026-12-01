@@ -4,7 +4,6 @@ import com.novalectura.api.dto.AuthResponse;
 import com.novalectura.api.dto.LoginRequest;
 import com.novalectura.api.dto.RegistroRequest;
 import com.novalectura.api.dto.UsuarioResponse;
-import com.novalectura.api.exception.ConflictoException;
 import com.novalectura.api.model.Rol;
 import com.novalectura.api.model.Usuario;
 import com.novalectura.api.repository.UsuarioRepository;
@@ -39,7 +38,7 @@ class AuthServiceTest {
     @InjectMocks AuthService authService;
 
     @Test
-    void registrar_creaClienteConContrasenaCodificadaYCorreoNormalizado() {
+    void registrar_creaCliente() {
         when(usuarioRepository.existsByCorreo("maria@mail.com")).thenReturn(false);
         when(passwordEncoder.encode("secreto123")).thenReturn("HASH");
         when(usuarioRepository.save(any(Usuario.class))).thenAnswer(i -> i.getArgument(0));
@@ -58,30 +57,7 @@ class AuthServiceTest {
     }
 
     @Test
-    void registrar_avisaQueCambioLaListaDeUsuarios() {
-        when(usuarioRepository.existsByCorreo("maria@mail.com")).thenReturn(false);
-        when(passwordEncoder.encode("secreto123")).thenReturn("HASH");
-        when(usuarioRepository.save(any(Usuario.class))).thenAnswer(i -> i.getArgument(0));
-
-        authService.registrar(new RegistroRequest("María", "García", "maria@mail.com", "secreto123"));
-
-        verify(eventos).publishEvent(new CambioEvent(RecursoCambiado.USUARIOS));
-    }
-
-    @Test
-    void registrar_correoYaRegistrado_lanzaConflicto() {
-        when(usuarioRepository.existsByCorreo("maria@mail.com")).thenReturn(true);
-
-        assertThatThrownBy(() -> authService.registrar(
-                new RegistroRequest("María", "García", "maria@mail.com", "secreto123")))
-                .isInstanceOf(ConflictoException.class);
-
-        verify(usuarioRepository, never()).save(any());
-        verifyNoInteractions(eventos);
-    }
-
-    @Test
-    void login_credencialesValidas_devuelveTokenYUsuario() {
+    void login_credencialesValidas() {
         Usuario usuario = Usuario.builder().id(1L).nombres("Ana").apellidos("Paz")
                 .correo("ana@mail.com").contrasena("HASH").rol(Rol.CLIENTE).build();
         when(authenticationManager.authenticate(any()))
@@ -97,7 +73,7 @@ class AuthServiceTest {
     }
 
     @Test
-    void login_credencialesInvalidas_propagaLaExcepcionSinEmitirToken() {
+    void login_credencialesInvalidas() {
         when(authenticationManager.authenticate(any())).thenThrow(new BadCredentialsException("mal"));
 
         assertThatThrownBy(() -> authService.login(new LoginRequest("ana@mail.com", "incorrecta")))

@@ -31,7 +31,7 @@ class VentaServiceTest {
             .correo("luis@mail.com").rol(Rol.CLIENTE).build();
 
     @Test
-    void listarMisVentas_devuelveLasLineasVendidasConLosDatosDelComprador() {
+    void listarMisVentas_devuelveDatosComprador() {
         Libro libro = Libro.builder().id(10L).titulo("Dune").vendedor(vendedor).build();
         Pedido pedido = Pedido.builder().id(100L).usuario(comprador).estado(EstadoPedido.REGISTRADO).build();
         pedido.agregarDetalle(DetallePedido.builder().libro(libro).cantidad(2)
@@ -52,7 +52,7 @@ class VentaServiceTest {
     }
 
     @Test
-    void listarMisVentas_usuarioInexistente_lanzaNoEncontrado() {
+    void listarMisVentas_sinUsuario_excepcion() {
         when(usuarioRepository.findByCorreo("nadie@mail.com")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> ventaService.listarMisVentas("nadie@mail.com"))

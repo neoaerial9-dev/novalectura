@@ -18,7 +18,7 @@ class EventoControllerTest {
     private final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new EventoController(notificador)).build();
 
     @Test
-    void suscribirse_abreUnaConexionDeEventosYRegistraAlCliente() throws Exception {
+    void suscribirse_registraCliente() throws Exception {
         mockMvc.perform(get("/api/eventos").accept(MediaType.TEXT_EVENT_STREAM))
                 .andExpect(request().asyncStarted())
                 .andExpect(status().isOk())
